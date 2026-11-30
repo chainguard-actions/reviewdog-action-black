@@ -29,15 +29,11 @@ if [[ "$(which black)" == "" ]]; then
 fi
 echo "[action-black] Black version: $(black --version)"
 
-# Split list inputs on whitespace (as the previous unquoted expansion did) into arrays.
-black_args=()
-if [[ -n "${INPUT_BLACK_ARGS:-}" ]]; then
-  read -r -d '' -a black_args <<< "${INPUT_BLACK_ARGS}" || true
-fi
-reviewdog_flags=()
-if [[ -n "${INPUT_REVIEWDOG_FLAGS:-}" ]]; then
-  read -r -d '' -a reviewdog_flags <<< "${INPUT_REVIEWDOG_FLAGS}" || true
-fi
+# Split list inputs exactly as upstream's unquoted expansion did (whitespace split + glob).
+# shellcheck disable=SC2206
+black_args=(${INPUT_BLACK_ARGS:-})
+# shellcheck disable=SC2206
+reviewdog_flags=(${INPUT_REVIEWDOG_FLAGS:-})
 
 # Run black with reviewdog.
 black_exit_val="0"
@@ -103,9 +99,12 @@ done <<< "$black_check_output"
 
 # Append the array elements to BLACK_CHECK_FILE_PATHS in github env.
 # shellcheck disable=SC2129
-echo "BLACK_CHECK_FILE_PATHS<<EOF" >> "$GITHUB_ENV"
-echo "${black_check_file_paths[@]}" >> "$GITHUB_ENV"
-echo "EOF" >> "$GITHUB_ENV"
+ENV_EOF="EOF_$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+{
+  echo "BLACK_CHECK_FILE_PATHS<<${ENV_EOF}"
+  echo "${black_check_file_paths[@]+"${black_check_file_paths[@]}"}"
+  echo "${ENV_EOF}"
+} >> "$GITHUB_ENV"
 
 # Throw error if an error occurred and fail_on_error is true.
 if [[ "${INPUT_FAIL_ON_ERROR}" = 'true' && ("${black_exit_val}" -ne '0' ||
