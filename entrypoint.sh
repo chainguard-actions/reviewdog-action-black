@@ -29,13 +29,19 @@ if [[ "$(which black)" == "" ]]; then
 fi
 echo "[action-black] Black version: $(black --version)"
 
+# Split list inputs once, same split and glob as upstream's unquoted expansion.
+# shellcheck disable=SC2206
+black_args=(${INPUT_BLACK_ARGS})
+# shellcheck disable=SC2206
+reviewdog_flags=(${INPUT_REVIEWDOG_FLAGS})
+
 # Run black with reviewdog.
 black_exit_val="0"
 reviewdog_exit_val="0"
 if [[ "${INPUT_REPORTER}" = 'github-pr-review' ]]; then
   echo "[action-black] Checking python code with the black formatter and reviewdog..."
   # shellcheck disable=SC2086
-  black_check_output="$(black --diff --quiet --check . ${INPUT_BLACK_ARGS})" ||
+  black_check_output="$(black --diff --quiet --check . ${black_args[@]+"${black_args[@]}"})" ||
     black_exit_val="$?"
 
   # Input black formatter output to reviewdog.
@@ -48,16 +54,16 @@ if [[ "${INPUT_REPORTER}" = 'github-pr-review' ]]; then
     -level="${INPUT_LEVEL}" \
     -fail-level="${INPUT_FAIL_LEVEL}" \
     -fail-on-error="${INPUT_FAIL_ON_ERROR}" \
-    ${INPUT_REVIEWDOG_FLAGS} || reviewdog_exit_val="$?"
+    ${reviewdog_flags[@]+"${reviewdog_flags[@]}"} || reviewdog_exit_val="$?"
 
   # Re-generate black output. Needed because the output of the '--diff' option can not
   # be used to retrieve the files that black would change.
   # shellcheck disable=SC2086,SC2034
-  black_check_output="$(black --check . ${INPUT_BLACK_ARGS} 2>&1)" || true
+  black_check_output="$(black --check . ${black_args[@]+"${black_args[@]}"} 2>&1)" || true
 else
   echo "[action-black] Checking python code with the black formatter and reviewdog..."
   # shellcheck disable=SC2086
-  black_check_output="$(black --check . ${INPUT_BLACK_ARGS} 2>&1)" ||
+  black_check_output="$(black --check . ${black_args[@]+"${black_args[@]}"} 2>&1)" ||
     black_exit_val="$?"
 
   # Input black formatter output to reviewdog.
@@ -69,7 +75,7 @@ else
     -fail-level="${INPUT_FAIL_LEVEL}" \
     -fail-on-error="${INPUT_FAIL_ON_ERROR}" \
     -level="${INPUT_LEVEL}" \
-    ${INPUT_REVIEWDOG_FLAGS} || reviewdog_exit_val="$?"
+    ${reviewdog_flags[@]+"${reviewdog_flags[@]}"} || reviewdog_exit_val="$?"
 fi
 
 # Print warning if no python files were found.
